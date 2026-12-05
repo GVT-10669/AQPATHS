@@ -1,65 +1,157 @@
-# AQPATHS: AI-Powered Smart Air Quality Monitor
+# AQPATHS: AI-Powered Smart Air Quality Monitoring, Analysis, and Prediction System
 
-AQPATHS is an AI + IoT air-quality monitoring system built using ESP32, MQ135 and DHT22. It streams sensor readings to Firebase and displays them on a web dashboard with statistical ML for anomaly detection, trend analysis and next-reading prediction.
+An AI + IoT-based air-quality monitoring system built using ESP32, environmental sensors, Firebase, and Statistical Machine Learning.
 
-## Features
+AQPATHS monitors environmental conditions in real time, detects abnormal air-quality readings, analyzes trends, and predicts upcoming changes.
 
-- ESP32 collects sensor readings every 2 seconds and sends data to Firebase every 5 seconds.
-- Live dashboard with charts, trends, predictions and event logs using Chart.js.
-- Statistical ML: mean ± 2σ anomaly detection, linear-regression trend analysis and next-reading prediction.
-- OLED display, LEDs and buzzer for hardware status alerts.
-- Optional Telegram and WhatsApp (CallMeBot) notifications with cooldown.
-- Optional Groq-powered AI assistant through a Cloudflare Worker.
-- Python offline analysis (`statml.py`) with MAE/RMSE evaluation and carbon-footprint estimation.
+## Project Overview
 
-## Architecture
+AQPATHS is designed as a low-cost smart air-quality monitoring solution combining embedded systems, cloud connectivity, data visualization, and statistical analysis.
 
-```text
-ESP32 → Firebase Realtime Database → Web Dashboard
-                                         |
-                                         v
-                              Cloudflare Worker → Groq
+### Key Features
+
+- Real-time air-quality monitoring using MQ135.
+- Temperature and humidity monitoring using DHT22.
+- ESP32-based sensor data acquisition.
+- Statistical anomaly detection using Mean ± 2σ.
+- Trend analysis using linear regression.
+- Short-term air-quality prediction.
+- OLED display with LED and buzzer alerts.
+- Firebase Realtime Database integration.
+- Interactive web dashboard.
+- AI assistant and notification integrations through a Cloudflare Worker.
+
+## System Architecture
+
+![AQPATHS System Architecture](docs/architecture/system_architecture.png)
+
+*Replace the image path above with your actual architecture image path.*
+
+## Dashboard Preview
+
+Add your most useful dashboard screenshots below.
+
+![Dashboard Overview](docs/screenshots/dashboard_overview.png)
+
+![Air Quality Analysis](docs/screenshots/air_quality_analysis.png)
+
+## Hardware Implementation
+
+The project uses an ESP32 DevKit V1 with MQ135 and DHT22 sensors, an SSD1306 OLED display, three status LEDs, and an active buzzer.
+
+![Complete Hardware Wiring](docs/hardware/complete_wiring_diagram.png)
+
+### Hardware Components
+
+| Component | Purpose |
+|---|---|
+| ESP32 DevKit V1 | Main microcontroller |
+| MQ135 | Air-quality sensing |
+| DHT22 | Temperature and humidity |
+| SSD1306 OLED | Local data display |
+| Red, Yellow, Green LEDs | Status indication |
+| Active Buzzer | Alert notification |
+
+## Machine Learning
+
+AQPATHS uses statistical machine-learning techniques for:
+
+- **Anomaly Detection:** Identifies unusual readings using a mean and standard-deviation threshold.
+- **Trend Analysis:** Uses linear regression to identify rising or falling air-quality trends.
+- **Prediction:** Estimates the next air-quality reading using the calculated trend.
+- **Evaluation:** Uses Mean Absolute Error (MAE) to evaluate prediction performance.
+
+The Python implementation is available in `ml/statml.py`.
+
+### Run the Python Analysis
+
+Navigate to the `ml` directory:
+
+```bash
+python statml.py
 ```
 
-## Hardware Connections
+To specify input and output files:
 
-| Component | ESP32 Pin |
-|---|---|
-| MQ135 (Analog Out) | GPIO 34 |
-| DHT22 | GPIO 4 |
-| Red / Yellow / Green LEDs | GPIO 26 / 27 / 14 |
-| Buzzer | GPIO 25 |
-| SSD1306 OLED (I2C) | SDA 21, SCL 22 |
+```bash
+python statml.py --input data.csv --output results.csv
+```
 
-## Setup
+The Python analysis uses the standard library and requires no third-party packages.
 
-1. Install Arduino IDE and the required libraries: ArduinoJson, DHT Sensor Library, Adafruit Unified Sensor, Adafruit GFX and Adafruit SSD1306.
-2. Open `firmware/aqpths.ino` and configure Wi-Fi and Firebase settings locally.
-3. Create a Firebase Realtime Database and configure the dashboard.
-4. Upload the firmware and open Serial Monitor at **115200 baud**.
+## Hardware Pin Configuration
 
-For Python analysis, install the dependencies from `ml/requirements.txt` and run the script using its supported command-line arguments.
+| Component | ESP32 GPIO |
+|---|---:|
+| MQ135 Analog Output | 34 |
+| DHT22 Data | 4 |
+| Red LED | 26 |
+| Yellow LED | 27 |
+| Green LED | 14 |
+| Buzzer | 25 |
+| OLED SDA | 21 |
+| OLED SCL | 22 |
 
-## Optional Integrations
+## Technology Stack
 
-- **AI Assistant:** Deploy `worker/worker.js` to Cloudflare Workers and configure your Groq API key as a Worker secret.
-- **Notifications:** Configure your own Telegram bot or CallMeBot credentials.
+- **Embedded Systems:** ESP32, Arduino C++
+- **Sensors:** MQ135, DHT22
+- **Frontend:** HTML, CSS, JavaScript, Chart.js
+- **Database:** Firebase Realtime Database
+- **Machine Learning:** Python, Statistical Analysis, Linear Regression
+- **Cloud Integration:** Cloudflare Workers
+- **AI Integration:** Groq API
 
-Never commit API keys, Wi-Fi credentials or bot tokens.
+## Project Documentation
 
-## Limitations
+The complete project report, architecture diagram, dashboard screenshots, and hardware wiring documentation are available in the `docs/` directory.
 
-- MQ135 readings are experimental, uncalibrated indicators—not certified AQI measurements.
-- Firebase's current demo write permissions are not suitable for public deployment.
-- Prediction accuracy depends on sensor data quality and quantity.
+[View Complete Project Report (PDF)](docs/reports/REPLACE_WITH_ACTUAL_REPORT_FILENAME.pdf)
 
-## Future Work
+## Repository Structure
 
-Sensor calibration, historical data storage, CSV export, authenticated device communication and comparison with reference air-quality stations.
+```text
+AQPATHS/
+├── firmware/
+│   └── aqpths.ino
+├── dashboard/
+│   └── index.html
+├── ml/
+│   ├── statml.py
+│   ├── data.csv
+│   └── requirements.txt
+├── worker/
+│   └── worker.js
+├── docs/
+│   ├── architecture/
+│   ├── screenshots/
+│   ├── reports/
+│   └── hardware/
+├── .env.example
+├── .gitignore
+├── LICENSE
+└── README.md
+```
 
-## Author
+## Important Notes
 
-**G. Venkata Teja**  
-Kalasalingam University
+- The displayed air-quality value is a project-specific indicator derived from MQ135 readings, not a certified AQI measurement.
+- Sensor accuracy depends on calibration and environmental conditions.
+- Sample dataset results should not be interpreted as certified real-world air-quality measurements.
+- API keys, passwords, and other sensitive credentials must never be committed to the repository.
 
-[LinkedIn](https://www.linkedin.com/in/teja-gandikota-5b6929374/)
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Authors
+
+**Project: AQPATHS**
+
+Developed by:
+
+- G.Venkata Teja
+- C.Chaitanya Kireet
+
+Institution: Kalasalingam Academy of Research and Education
+
