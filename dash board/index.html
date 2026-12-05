@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AQPATHS — AI-Powered Smart Air Quality Monitoring, Analysis, and Prediction System</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{--bg:#07111f;--panel:#0d1b2a;--panel2:#10243a;--text:#eaf3ff;--muted:#8fa6bd;--cyan:#42d9ff;--green:#35e08a;--yellow:#ffd166;--red:#ff5c6c;--blue:#6d8cff;--border:#1d3852}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#102844 0,#07111f 45%,#050b14 100%);font-family:Inter,Segoe UI,Arial,sans-serif;color:var(--text)}
+.container{max-width:1400px;margin:auto;padding:24px}.top{display:flex;justify-content:space-between;gap:18px;align-items:center;flex-wrap:wrap}
+.brand h1{margin:0;font-size:28px}.brand p{margin:6px 0;color:var(--muted)}
+.badge{padding:8px 12px;border:1px solid var(--border);border-radius:999px;background:#0b1929;color:var(--cyan);font-size:13px}
+.controls{display:flex;gap:10px;flex-wrap:wrap;margin:20px 0}
+input,button{border:1px solid var(--border);background:#0b1929;color:var(--text);padding:11px 13px;border-radius:10px}
+button{cursor:pointer}button:hover{border-color:var(--cyan)}.primary{background:#123b52;border-color:#1e7899}
+.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.card{background:linear-gradient(145deg,var(--panel),#091625);border:1px solid var(--border);border-radius:16px;padding:18px;box-shadow:0 12px 35px #0003}
+.label{font-size:13px;color:var(--muted)}.value{font-size:32px;font-weight:750;margin:9px 0}.unit{font-size:14px;color:var(--muted)}
+.status{font-weight:700}.safe{color:var(--green)}.moderate{color:var(--yellow)}.poor{color:var(--red)}
+.layout{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}.chartbox{height:360px}.chartbox canvas{width:100%!important;height:100%!important}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.metric{background:var(--panel2);padding:15px;border-radius:13px;border:1px solid var(--border)}
+.metric strong{display:block;font-size:22px;margin-top:6px}.section{margin-top:14px}
+table{width:100%;border-collapse:collapse}td,th{text-align:left;padding:10px;border-bottom:1px solid var(--border);font-size:13px}
+.log{max-height:240px;overflow:auto}.pill{display:inline-block;padding:4px 8px;border-radius:99px;background:#12273a}
+.footer{color:var(--muted);font-size:12px;text-align:center;margin:24px}
+.chatpanel{display:flex;flex-direction:column;height:380px}
+.chatlog{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;max-width:80%;padding:10px 13px;border-radius:12px;font-size:13px;line-height:1.4}
+.bubble.bot{background:#12273a;border:1px solid var(--border);align-self:flex-start}
+.bubble.user{background:#123b52;border:1px solid #1e7899;align-self:flex-end}
+.chatinputrow{display:flex;gap:8px;margin-top:10px}
+.chatinputrow input{flex:1;min-width:0}button:disabled{opacity:.5;cursor:wait}
+.quickrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.quickbtn{font-size:12px;padding:6px 10px;border-radius:999px}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,1fr)}.layout{grid-template-columns:1fr}}
+@media(max-width:550px){.grid{grid-template-columns:1fr}.container{padding:14px}.brand h1{font-size:22px}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="top">
+    <div class="brand">
+      <h1>🌿 AQPATHS</h1>
+      <p>AI-Powered Smart Air Quality Monitoring, Analysis, and Prediction System</p>
+    </div>
+    <div class="badge" id="connection">● DEMO MODE</div>
+  </div>
+
+  <div class="controls">
+    <button class="primary" onclick="connectFirebase()">Connect Firebase Live</button>
+    <button onclick="connectESP()">Direct ESP32</button>
+    <button onclick="toggleDemo()">Toggle Demo</button>
+    <button onclick="clearHistory()">Clear History</button>
+  </div>
+
+  <div class="controls">
+    <input id="tgChatId" placeholder="Telegram Chat ID, e.g. 123456789" oninput="saveTgSession()">
+    <input id="tgToken" type="password" placeholder="Telegram Bot Token" oninput="saveTgSession()">
+    <button id="tgToggleBtn" onclick="toggleTelegram()">Enable Telegram Alerts</button>
+    <button onclick="sendTestAlert()">Test Alert</button>
+    <span class="label" id="tgStatus" style="align-self:center">Telegram: OFF</span>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="label">AIR QUALITY · PROJECT SCALE</div><div class="value" id="aq">32</div><div class="status safe" id="aqStatus">SAFE</div></div>
+    <div class="card"><div class="label">TEMPERATURE</div><div class="value" id="temp">29.0<span class="unit"> °C</span></div><div class="label">DHT22</div></div>
+    <div class="card"><div class="label">HUMIDITY</div><div class="value" id="hum">68<span class="unit"> %</span></div><div class="label">DHT22</div></div>
+    <div class="card"><div class="label">PREDICTED NEXT AQ</div><div class="value" id="pred">34</div><div class="status" id="predTrend">→ Stable</div></div>
+  </div>
+
+  <div class="layout">
+    <div class="card">
+      <div class="top"><div><h2 style="margin:0">AI Trend Analysis</h2><p class="label">Historical AQ + statistical prediction</p></div><div class="pill" id="trend">Rising</div></div>
+      <div class="chartbox"><canvas id="aqChart"></canvas></div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Statistical ML</h2>
+      <div class="metrics">
+        <div class="metric"><span class="label">Mean</span><strong id="mean">32.4</strong></div>
+        <div class="metric"><span class="label">Std. Dev.</span><strong id="std">2.1</strong></div>
+        <div class="metric"><span class="label">Slope</span><strong id="slope">+0.42</strong></div>
+        <div class="metric"><span class="label">Anomaly</span><strong id="anomaly">No</strong></div>
+      </div>
+      <div class="section">
+        <p class="label">Model logic</p>
+        <p style="line-height:1.6">Anomaly = <b>|AQ − mean| &gt; max(2σ, 1.0)</b><br>
+        Trend = linear slope of recent 12 readings<br>
+        Prediction = next reading from linear trend</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="card">
+      <h2 style="margin-top:0">Environmental Overview</h2>
+      <div class="metrics">
+        <div class="metric"><span class="label">Temperature</span><strong id="temp2">29.0 °C</strong></div>
+        <div class="metric"><span class="label">Humidity</span><strong id="hum2">68 %</strong></div>
+        <div class="metric"><span class="label">Current AQ</span><strong id="aq2">32</strong></div>
+        <div class="metric"><span class="label">System Status</span><strong id="sys">Monitoring</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2 style="margin-top:0">AQPATHS Assistant</h2>
+    <p class="label">Messages and current readings are sent to Groq when you ask a question. Outdoor weather is not connected.</p>
+    <p class="label">Ask freely about AQPATHS, sensors, indoor comfort and air-quality trends. Answers use Groq and the latest dashboard snapshot.</p>
+    <div id="chatStatus" class="label" role="status">Groq · configure WORKER_URL to connect</div>
+    <div class="chatpanel">
+      <div class="chatlog" id="chatlog" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <div class="quickrow">
+        <button class="quickbtn" onclick="clearChat()">New chat</button>
+        <button class="quickbtn" onclick="askBot('air quality')">Air quality?</button>
+        <button class="quickbtn" onclick="askBot('humidity')">Humidity?</button>
+        <button class="quickbtn" onclick="askBot('temperature')">Temperature?</button>
+        <button class="quickbtn" onclick="askBot('It feels hot and sticky in here. What should I do?')">It feels hot &amp; sticky</button>
+      </div>
+      <div class="chatinputrow">
+        <input id="chatInput" autocomplete="off" maxlength="2000" aria-label="Your AQPATHS question" placeholder="Why is AQ rising, and how reliable is the prediction?" onkeydown="if(event.key==='Enter')sendChat()">
+        <button id="chatSend" class="primary" onclick="sendChat()">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card section">
+    <h2 style="margin-top:0">Live Event Log</h2>
+    <div class="log"><table><thead><tr><th>Time</th><th>AQ</th><th>Temp</th><th>Humidity</th><th>Trend</th><th>Event</th></tr></thead><tbody id="log"></tbody></table></div>
+  </div>
+
+  <div class="footer">
+    AQPATHS • ESP32 + MQ135 + DHT22 • Statistical ML Edge Intelligence (Project AQ scale is an uncalibrated relative indicator, not certified AQI)
+  </div>
+</div>
+
+<script>
+// ========== CLOUD CONFIGURATION (REPLACE WITH YOUR OWN ENDPOINTS) ==========
+const FIREBASE_HOST     = "https://YOUR_PROJECT_ID-default-rtdb.YOUR_REGION.firebasedatabase.app";
+const WORKER_URL        = "https://YOUR_WORKER_SUBDOMAIN.workers.dev";
+const WORKER_AUTH_TOKEN = ""; // Optional: set if WORKER_AUTH_TOKEN is configured on your Cloudflare Worker
+
+const MAX = 30;
+const MIN_BASELINE = 8;
+let history = [30,31,30,32,31,33,32,34,33,32,31,32];
+let mode = "demo"; // "demo" | "firebase" | "esp"
+let timer = null;
+let lastFirebaseTs = null;
+let espBaseUrl = "http://192.168.4.1";
+let chart;
+let latestReading = null;
+
+function avg(a){ return a.reduce((x,y)=>x+y,0)/a.length; }
+function std(a){ let m=avg(a); return Math.sqrt(avg(a.map(x=>(x-m)**2))); }
+function slope(a){
+  if(a.length<2) return 0;
+  let n=a.length, sx=(n-1)*n/2, sy=a.reduce((x,y)=>x+y,0),
+      sxx=(n-1)*n*(2*n-1)/6, sxy=a.reduce((s,y,i)=>s+i*y,0);
+  return (n*sxy-sx*sy)/(n*sxx-sx*sx);
+}
+function stats(a){
+  let recent=a.slice(-12), m=avg(recent), s=std(recent), sl=slope(recent);
+  return {m, s, sl, p:recent[recent.length-1]+sl, count:recent.length};
+}
+function quality(v){
+  if(v<30) return ["SAFE","safe"];
+  if(v<60) return ["MODERATE","moderate"];
+  return ["POOR","poor"];
+}
+
+function workerHeaders(){
+  const headers = { "Content-Type": "application/json" };
+  if(WORKER_AUTH_TOKEN) headers["Authorization"] = "Bearer " + WORKER_AUTH_TOKEN;
+  return headers;
+}
+
+// ---- THRESHOLD RULES & DYNAMIC TELEGRAM ALERTS ----
+const RULES = [
+  { key:'aq_high',   test:v=>v.aq>=60,           msg:"The project AQ reading is high. Check indoor pollution sources; ventilate only if outdoor air is cleaner." },
+  { key:'aq_mod',    test:v=>v.aq>=30&&v.aq<60,  msg:"The project AQ reading is moderate. Monitor the trend and check indoor pollution sources." },
+  { key:'hum_high',  test:v=>v.hum>60,           msg:"Humidity is high — consider a dehumidifier or AC dry mode; ventilate if outdoor air is suitable." },
+  { key:'hum_low',   test:v=>v.hum<30,           msg:"Humidity is low — consider a humidifier, dry air can irritate airways." },
+  { key:'temp_high', test:v=>v.temp>28,          msg:"Temperature is high — consider a fan or AC; ventilate if outdoor air is cooler and cleaner." },
+  { key:'temp_low',  test:v=>v.temp<18,          msg:"Temperature is low — close windows to retain warmth." }
+];
+let ruleState = {};
+let tgEnabled = false;
+
+function saveTgSession(){
+  sessionStorage.setItem('aqpaths_tg_chat', document.getElementById('tgChatId').value.trim());
+  sessionStorage.setItem('aqpaths_tg_token', document.getElementById('tgToken').value.trim());
+}
+
+function loadTgSession(){
+  const savedChat = sessionStorage.getItem('aqpaths_tg_chat');
+  const savedToken = sessionStorage.getItem('aqpaths_tg_token');
+  if(savedChat) document.getElementById('tgChatId').value = savedChat;
+  if(savedToken) document.getElementById('tgToken').value = savedToken;
+}
+
+function getTgCredentials(){
+  return {
+    chatId: document.getElementById('tgChatId').value.trim(),
+    botToken: document.getElementById('tgToken').value.trim()
+  };
+}
+
+function toggleTelegram(){
+  const { chatId, botToken } = getTgCredentials();
+  if(!tgEnabled && (!chatId || !botToken) && WORKER_URL.includes("YOUR_WORKER_SUBDOMAIN")){
+    botSay("Enter your Telegram Chat ID and Bot Token first, then enable alerts.");
+    return;
+  }
+  tgEnabled = !tgEnabled;
+  document.getElementById('tgStatus').textContent = "Telegram: " + (tgEnabled ? "ON" : "OFF");
+  document.getElementById('tgToggleBtn').textContent = tgEnabled ? "Disable Telegram Alerts" : "Enable Telegram Alerts";
+  if(tgEnabled) botSay("Telegram alerts enabled — messages will go to Chat ID " + (chatId || "(Worker default)") + ".");
+}
+
+async function dispatchTelegramAlert(message){
+  const { chatId, botToken } = getTgCredentials();
+
+  if(!WORKER_URL.includes("YOUR_WORKER_SUBDOMAIN")){
+    try{
+      const res = await fetch(WORKER_URL.replace(/\/$/,'') + "/alert", {
+        method: "POST",
+        headers: workerHeaders(),
+        body: JSON.stringify({ chatId, botToken, message, reading: latestReading })
+      });
+      return res.ok;
+    }catch{
+      return false;
+    }
+  }
+
+  if(!chatId || !botToken) return false;
+  try{
+    const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`;
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text: message })
+    });
+    return res.ok;
+  }catch{
+    return false;
+  }
+}
+
+async function sendTestAlert(){
+  const { chatId, botToken } = getTgCredentials();
+  if((!chatId || !botToken) && WORKER_URL.includes("YOUR_WORKER_SUBDOMAIN")){
+    botSay("Enter your Telegram Chat ID and Bot Token in the boxes above before testing.");
+    return;
+  }
+  const ok = await dispatchTelegramAlert("[AQPATHS Test Alert] Connected to your Telegram account.");
+  botSay(ok
+    ? "Test alert sent! Check Telegram (make sure you tapped Start on your bot first)."
+    : "Failed to send alert — verify your Bot Token, numeric Chat ID, Worker auth, and that you sent /start to the bot.");
+}
+
+function checkThresholds(v){
+  RULES.forEach(r=>{
+    const active = r.test(v);
+    if(active && !ruleState[r.key]){
+      botSay("Sensor alert: " + r.msg);
+      if(tgEnabled) dispatchTelegramAlert("AQPATHS Alert: " + r.msg);
+    }
+    ruleState[r.key] = active;
+  });
+}
+
+// ---- CHAT UI ----
+function botSay(text){
+  const log=document.getElementById('chatlog');
+  const b=document.createElement('div');
+  b.className='bubble bot';
+  b.textContent=text;
+  log.appendChild(b);
+  log.scrollTop=log.scrollHeight;
+}
+function userSay(text){
+  const log=document.getElementById('chatlog');
+  const b=document.createElement('div');
+  b.className='bubble user';
+  b.textContent=text;
+  log.appendChild(b);
+  log.scrollTop=log.scrollHeight;
+}
+let chatHistory = [], chatBusy = false;
+
+function clearChat(){
+  if(chatBusy) return;
+  chatHistory = [];
+  document.getElementById('chatlog').replaceChildren();
+  botSay('New conversation. Ask about the room conditions or how AQPATHS works.');
+}
+
+async function checkAssistant(){
+  if(WORKER_URL.includes("YOUR_WORKER_SUBDOMAIN")){
+    document.getElementById('chatStatus').textContent = 'Groq · configure WORKER_URL to connect';
+    return;
+  }
+  try {
+    const result = await fetch(WORKER_URL.replace(/\/$/,'') + '/health');
+    const health = await result.json();
+    document.getElementById('chatStatus').textContent = health.configured
+      ? 'Groq · ' + (health.model || 'ready')
+      : 'Set GROQ_API_KEY secret on your Cloudflare Worker.';
+  } catch {
+    document.getElementById('chatStatus').textContent = 'Groq · start the server to connect';
+  }
+}
+
+async function askBot(topic){
+  if(chatBusy || !topic.trim()) return;
+  if(WORKER_URL.includes("YOUR_WORKER_SUBDOMAIN")){
+    userSay(topic);
+    botSay('Configure WORKER_URL in index.html to enable live Groq AI responses.');
+    return;
+  }
+  chatBusy = true;
+  const buttons = [document.getElementById('chatSend'), ...document.querySelectorAll('.quickbtn')];
+  buttons.forEach(b=>b.disabled=true);
+  const status = document.getElementById('chatStatus');
+  status.textContent = 'Thinking with the latest dashboard snapshot…';
+  userSay(topic);
+  try{
+    const context = {
+      reading: latestReading,
+      history: history.slice(-30),
+      capturedAt: new Date().toISOString(),
+      connection: document.getElementById('connection').textContent
+    };
+    const response = await fetch(WORKER_URL.replace(/\/$/,'') + '/chat', {
+      method: 'POST',
+      headers: workerHeaders(),
+      body: JSON.stringify({message:topic, history:chatHistory, context}),
+      signal: AbortSignal.timeout(65000)
+    });
+    const data = await response.json();
+    if(!response.ok) throw new Error(data.error || 'The assistant could not answer.');
+    botSay(data.answer);
+    chatHistory.push({role:'user',content:topic},{role:'assistant',content:data.answer});
+    chatHistory = chatHistory.slice(-12);
+    status.textContent = 'Groq · ' + (data.model || 'connected') + ' · ready';
+  }catch(error){
+    botSay(error.name==='TimeoutError' ? 'The AI service took too long. Please retry.' : error.message);
+    status.textContent = 'Assistant unavailable · check Worker connection and Groq configuration';
+  }finally{
+    chatBusy = false;
+    buttons.forEach(b=>b.disabled=false);
+  }
+}
+
+function sendChat(){
+  const input = document.getElementById('chatInput');
+  if(chatBusy || !input.value.trim()) return;
+  const question = input.value.trim();
+  input.value = '';
+  askBot(question);
+}
+
+function initChart(){
+  const ctx = document.getElementById('aqChart');
+  chart = new Chart(ctx,{
+    type:'line',
+    data:{
+      labels:history.map((_,i)=>i+1),
+      datasets:[
+        {label:'Measured AQ',data:history,borderWidth:2,tension:.3,pointRadius:2},
+        {label:'Prediction',data:[],borderDash:[7,5],borderWidth:2,tension:.3,pointRadius:0}
+      ]
+    },
+    options:{
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:'#eaf3ff'}}},
+      scales:{
+        x:{ticks:{color:'#8fa6bd'},grid:{color:'#183047'}},
+        y:{ticks:{color:'#8fa6bd'},grid:{color:'#183047'},beginAtZero:true}
+      }
+    }
+  });
+}
+
+function update(data, source="Demo (simulated)"){
+  let aq=Number(data.aq), temp=Number(data.temperature), hum=Number(data.humidity);
+  if(!Number.isFinite(aq)||!Number.isFinite(temp)||!Number.isFinite(hum)) return;
+  latestReading = {aq, temperature:temp, humidity:hum, source, timestamp:new Date().toISOString()};
+  history.push(aq); if(history.length>MAX) history.shift();
+  const s=stats(history);
+  // Aligned with ESP32 firmware: min 8-sample baseline and max(2 * stdDev, 1.0) noise floor
+  const anomaly = s.count >= MIN_BASELINE && Math.abs(aq - s.m) > Math.max(2 * s.s, 1.0);
+  let tr = s.sl>.12 ? "Rising" : s.sl<-.12 ? "Falling" : "Stable";
+  let [qs,qc] = quality(aq);
+
+  document.getElementById('aq').textContent = aq.toFixed(0);
+  document.getElementById('aq2').textContent = aq.toFixed(0);
+  document.getElementById('temp').innerHTML = temp.toFixed(1)+'<span class="unit"> °C</span>';
+  document.getElementById('hum').innerHTML = hum.toFixed(0)+'<span class="unit"> %</span>';
+  document.getElementById('temp2').textContent = temp.toFixed(1)+' °C';
+  document.getElementById('hum2').textContent = hum.toFixed(0)+' %';
+  const st=document.getElementById('aqStatus'); st.textContent=qs; st.className='status '+qc;
+  document.getElementById('mean').textContent = s.m.toFixed(2);
+  document.getElementById('std').textContent = s.s.toFixed(2);
+  document.getElementById('slope').textContent = (s.sl>=0?'+':'')+s.sl.toFixed(2);
+  document.getElementById('pred').textContent = s.p.toFixed(0);
+  document.getElementById('predTrend').textContent = (tr==="Rising"?"↗ ":tr==="Falling"?"↘ ":"→ ")+tr;
+  document.getElementById('trend').textContent = tr;
+  document.getElementById('anomaly').textContent = anomaly?"YES":"No";
+  document.getElementById('anomaly').className = anomaly?"poor":"safe";
+  document.getElementById('sys').textContent = anomaly?"Anomaly Detected":"Monitoring";
+
+  chart.data.labels = history.map((_,i)=>i+1);
+  chart.data.datasets[0].data = history;
+  chart.data.datasets[1].data = history.map((_,i)=>i===history.length-1?null:(i>=history.length-3?aq+s.sl*(i-history.length+1):null));
+  chart.update();
+
+  checkThresholds({aq, temp, hum});
+  addLog(aq,temp,hum,tr,anomaly?"⚠ Anomaly detected":source);
+}
+
+function addLog(aq,temp,hum,tr,event){
+  const row=document.createElement('tr');
+  row.innerHTML=`<td>${new Date().toLocaleTimeString()}</td><td>${aq.toFixed(0)}</td><td>${temp.toFixed(1)}°C</td><td>${hum.toFixed(0)}%</td><td>${tr}</td><td>${event}</td>`;
+  document.getElementById('log').prepend(row);
+  while(document.getElementById('log').children.length>20) document.getElementById('log').lastChild.remove();
+}
+
+function startLoop(fn, ms){
+  clearInterval(timer);
+  fn();
+  timer = setInterval(fn, ms);
+}
+
+function demoStep(){
+  let prev = history[history.length-1];
+  let aq = Math.max(10,Math.min(95,prev+(Math.random()-.43)*5));
+  let temp = 28.5+Math.random()*1.8, hum = 64+Math.random()*9;
+  update({aq,temperature:temp,humidity:hum});
+}
+function toggleDemo(){
+  if(mode === "demo"){
+    clearInterval(timer);
+    mode = "paused";
+    document.getElementById('connection').textContent = "● PAUSED";
+  } else {
+    mode = "demo";
+    document.getElementById('connection').textContent = "● DEMO MODE";
+    startLoop(demoStep, 2500);
+  }
+}
+
+async function pollFirebase(){
+  if(FIREBASE_HOST.includes("YOUR_PROJECT_ID")){
+    document.getElementById('connection').textContent = "● FIREBASE URL NOT SET";
+    clearInterval(timer);
+    return;
+  }
+  try{
+    const r = await fetch(FIREBASE_HOST.replace(/\/$/,'') + '/readings/live.json', {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    const d = await r.json();
+    if(d && typeof d.aq !== 'undefined'){
+      document.getElementById('connection').textContent = "● FIREBASE LIVE";
+      if(d.ts !== lastFirebaseTs){
+        lastFirebaseTs = d.ts;
+        update({aq:d.aq, temperature:d.temperature, humidity:d.humidity}, d.source || "Firebase Live");
+      }
+    }
+  }catch{
+    document.getElementById('connection').textContent = "● FIREBASE ERROR";
+  }
+}
+
+function connectFirebase(){
+  mode = "firebase";
+  lastFirebaseTs = null;
+  document.getElementById('connection').textContent = "● CONNECTING FIREBASE...";
+  startLoop(pollFirebase, 4000);
+}
+
+async function pollESP(){
+  try{
+    const r = await fetch(espBaseUrl + '/api/data', {cache:'no-store'});
+    const d = await r.json();
+    document.getElementById('connection').textContent = "● ESP32 CONNECTED";
+    update({aq:d.aq??d.airQuality, temperature:d.temperature??d.temp, humidity:d.humidity??d.hum}, "ESP32 Direct");
+  }catch{
+    document.getElementById('connection').textContent = "● ESP32 UNREACHABLE";
+  }
+}
+function connectESP(){
+  const entered = prompt("Enter ESP32 local URL:", espBaseUrl);
+  if(!entered) return;
+  espBaseUrl = entered.replace(/\/$/,'');
+  mode = "esp";
+  document.getElementById('connection').textContent = "● CONNECTING ESP32...";
+  startLoop(pollESP, 2500);
+}
+function clearHistory(){
+  history=[]; latestReading=null;
+  chart.data.labels=[]; chart.data.datasets.forEach(d=>d.data=[]); chart.update();
+  document.getElementById('log').innerHTML="";
+}
+
+loadTgSession();
+if(typeof Chart!=="undefined") initChart();
+else chart={data:{datasets:[{},{}]},update(){}};
+
+update({aq:32,temperature:29,humidity:68},"Demo (simulated)");
+botSay("Hi! Ask me to explain AQPATHS readings, sensors, prediction logic or indoor comfort. Demo readings are simulated; project AQ labels are uncalibrated relative indicators, not a certified AQI assessment.");
+timer = setInterval(demoStep, 2500);
+checkAssistant();
+</script>
+</body>
+</html>
